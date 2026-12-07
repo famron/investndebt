@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Family Investment Ledger</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+:root{--bg:#eef2f1;--c:#fbfcfb;--t:#14232b;--m:#5d6f77;--b:#cbd6d4;--a:#1d5fa8;--g:#1f7a4d;--r:#b3261e;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#10171b;--c:#172127;--t:#e4ecee;--m:#8da0a8;--b:#2a3a42;--a:#6aa8f0;--g:#4cc27f;--r:#ff8a80}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--t);font:15px/1.5 'IBM Plex Sans',system-ui,'Noto Sans Bengali',sans-serif;font-variant-numeric:tabular-nums}
+header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:12px 16px;border-bottom:2px solid var(--t)}
+h1{font-size:18px;margin:0;font-weight:600;flex:1}
+nav{display:flex;flex-wrap:wrap;gap:2px;padding:6px 12px;border-bottom:1px solid var(--b)}
+nav button{background:none;color:var(--t);border:0;border-bottom:2px solid transparent;border-radius:0}
+nav button.on{border-bottom-color:var(--a);font-weight:600}
+main{max-width:1100px;margin:0 auto;padding:16px}
+.card{background:var(--c);border:1px solid var(--b);border-radius:6px;padding:14px;margin-bottom:16px}
+.card h2{font-size:15px;margin:0 0 10px;font-weight:600}
+.w{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th,td{padding:6px 8px;border-bottom:1px solid var(--b);text-align:left;white-space:nowrap}
+th{font-weight:500;color:var(--m)}
+.n{text-align:right}
+tr.sub td{background:var(--bg);font-weight:600}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;align-items:end}
+label{display:flex;flex-direction:column;font-size:13px;color:var(--m);gap:3px}
+input,select{font:inherit;padding:7px;border:1px solid var(--b);border-radius:4px;background:var(--bg);color:var(--t);min-width:0;width:100%}
+input[type=checkbox]{width:20px;height:20px}
+td input{width:90px;padding:4px}
+button{font:inherit;padding:7px 12px;border:1px solid var(--t);background:var(--t);color:var(--bg);border-radius:4px;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--a);outline-offset:1px}
+button.l{background:none;color:var(--a);border-color:var(--b);padding:2px 8px;font-size:13px}
+.strip{display:flex;flex-wrap:wrap;gap:6px 22px;padding:12px 14px;border-top:2px solid var(--t);border-bottom:2px solid var(--t);margin-bottom:16px;font-size:16px}
+.strip b{font-weight:600}
+.ok b{color:var(--g)}.bad b,.bad{color:var(--r)}
+.alert{border-left:4px solid var(--r);padding:8px 12px;margin-bottom:16px;background:var(--c)}
+.login{max-width:420px;margin:12vh auto;display:grid;gap:14px}
+.m{color:var(--m)}
+#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--t);color:var(--bg);padding:10px 16px;border-radius:6px;display:none;max-width:90vw}
+#toast.e{background:var(--r);color:#fff}
+</style>
+</head>
+<body>
+<div id="app"></div><div id="toast"></div>
+<script>
+/* ---- Configure these three ---- */
+const CFG={
+  API:'https://script.google.com/macros/s/AKfycbx-a-CWw0QcMdXZu7r7NGiqxuIKHe064OECEEcaLEWjjAFSq-1wegbl5SePkxPxnMFs/exec',
+  GOOGLE:'xxxx.apps.googleusercontent.com',
+  FIREBASE:null   // e.g. {apiKey:'...',authDomain:'...',projectId:'...'} to enable email/password login
+};
+let TOKEN=sessionStorage.t||'',PROV=sessionStorage.p||'',S,page='dash',PS='',LF='',PV;
+const $=s=>document.querySelector(s);
+const esc=x=>String(x??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fm=n=>'৳'+(+n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const dstr=(n=0)=>new Date(Date.now()+n*864e5-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
+const TD=dstr(),TM=TD.slice(0,7);
+const nm=id=>esc((S.stakeholders.find(x=>x.id==id)||{}).name||id||'');
+const bn=id=>esc((S.businesses.find(x=>x.id==id)||{}).name||id||'');
+const SO=()=>S.stakeholders.map(s=>[s.id,esc(s.name)]),BO=()=>S.businesses.map(b=>[b.id,esc(b.name)]);
+const LO=f=>S.lots.filter(f).map(l=>[l.id,`${nm(l.stakeholderId)}, ${bn(l.businessId)}, ${l.kind=='FIXED'?'fixed':'regular'} (${fm(l.capital)} outstanding)`]);
+const toast=(m,e)=>{const t=$('#toast');t.textContent=m;t.className=e?'e':'';t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',3500)};
+const card=(t,b)=>`<section class="card"><h2>${t}</h2>${b}</section>`;
+const tbl=(h,rows)=>`<div class="w"><table><tr>${h.map((x,i)=>`<th class="${rows[0]&&/^-?৳/.test(rows[0][i])?'n':''}">${x}</th>`).join('')}</tr>${rows.map(r=>r.sub?`<tr class="sub"><td colspan="${h.length}">${r.sub}</td></tr>`:`<tr>${r.map(c=>`<td class="${/^-?৳/.test(c)?'n':''}">${c}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${h.length}" class="m">Nothing here yet.</td></tr>`}</table></div>`;
+const form=(id,fs,btn)=>`<form id="${id}" class="g">${fs.map(([n,l,t,o])=>`<label>${l}${t=='select'?`<select name="${n}">${o.map(([v,x])=>`<option value="${esc(v)}">${x}</option>`).join('')}</select>`:t=='check'?`<input type="checkbox" name="${n}">`:`<input name="${n}" type="${t||'text'}"${t=='number'?' step="0.01" min="0"':''}${o!=null?` value="${esc(o)}"`:''}>`}</label>`).join('')}<button>${btn}</button></form>`;
+const need=()=>S.stakeholders.length&&S.businesses.length?'':card('Start here','<p>Add at least one stakeholder and one business under <b>Setup</b>.</p>');
+
+/* ---- API & sign-in ---- */
+async function api(a,d){
+  const r=await fetch(CFG.API,{method:'POST',body:JSON.stringify({token:TOKEN,provider:PROV,action:a,data:d||{}})}).then(r=>r.json());
+  if(!r.ok){if(/^AUTH:/.test(r.error))signOut(r.error.slice(5));throw Error(r.error.replace(/^AUTH:\s*/,''))}
+  return r.data;
+}
+function signOut(msg){TOKEN='';sessionStorage.clear();showLogin(msg)}
+function showLogin(msg){
+  $('#app').innerHTML=`<div class="card login"><h1>Family Investment Ledger</h1><div id="gb"></div>${CFG.FIREBASE?`<form id="em" class="g"><label>Email<input name="e" type="email" required></label><label>Password<input name="p" type="password" required minlength="6"></label><button>Sign in</button><button type="button" id="su">Create account</button></form>`:''}<p class="bad">${esc(msg||'')}</p></div>`;
+  (function g(){if(!window.google)return setTimeout(g,300);google.accounts.id.initialize({client_id:CFG.GOOGLE,callback:r=>start(r.credential,'google')});google.accounts.id.renderButton($('#gb'),{theme:'outline',size:'large'})})();
+}
+let FB;
+async function fb(){
+  if(FB)return FB;
+  for(const s of['app','auth'])await new Promise((ok,no)=>{const e=document.createElement('script');e.src=`https://www.gstatic.com/firebasejs/10.12.2/firebase-${s}-compat.js`;e.onload=ok;e.onerror=no;document.head.append(e)});
+  firebase.initializeApp(CFG.FIREBASE);return FB=firebase.auth();
+}
+async function emailLogin(create){
+  const f=$('#em');
+  try{
+    const a=await fb(),c=create?await a.createUserWithEmailAndPassword(f.e.value,f.p.value):await a.signInWithEmailAndPassword(f.e.value,f.p.value);
+    if(!c.user.emailVerified){await c.user.sendEmailVerification();return showLogin('We sent a verification email. Verify your address, then sign in again.')}
+    start(await c.user.getIdToken(true),'firebase');
+  }catch(e){showLogin(e.message)}
+}
+async function start(t,p){TOKEN=t;PROV=p;sessionStorage.t=t;sessionStorage.p=p;try{await load()}catch(e){showLogin(e.message)}}
+async function load(){S=await api('dash');render()}
+async function run(fn,quiet){try{await fn();if(!quiet){await load();toast('Saved')}}catch(e){toast(e.message,1)}}
+
+/* ---- Pages ---- */
+const NAV=[['dash','Overview'],['profile','Stakeholder'],['invest','Money in and out'],['profit','Profit'],['fixed','Fixed returns'],['deposit','Monthly deposit'],['cash','Cash and reconciliation'],['ledger','Ledger'],['setup','Setup']];
+const lotTbl=(fx,sid)=>{
+  const ls=S.lots.filter(l=>l.stakeholderId==sid&&(l.kind=='FIXED')==fx);
+  return tbl(fx?['Business','Invested','Maturity','Principal outstanding','Principal returned','Agreed profit','Profit received','Status']:['Business','Started','Capital outstanding','Principal returned','Profit allocated to this lot','Status'],
+    ls.map(l=>fx?[bn(l.businessId),esc(l.startDate),esc(l.maturityDate),fm(l.capital),fm(l.returned),fm(l.fixedProfit),fm(l.profitRecv),l.status]:[bn(l.businessId),esc(l.startDate),fm(l.capital),fm(l.returned),fm(l.profitRecv),l.status]));
+};
+const BH=['Regular capital','Fixed-return capital','Liquid savings','Undistributed profit','Deposit schemes','Pending deposit'];
+const bRow=b=>[fm(b.CAPREG),fm(b.CAPFIX),fm(b.LIQUID),fm(b.UNDIST),fm(b.DEPOSIT),fm(b.PENDING)];
+const PG={
+dash(){
+  const c=S.cash,due=S.lots.filter(l=>l.kind=='FIXED'&&l.status=='ACTIVE'&&l.maturityDate&&l.maturityDate<=dstr(7));
+  const tot=S.stakeholders.reduce((a,s)=>a.map((v,i)=>v+Object.values(S.bal[s.id])[i]),[0,0,0,0,0,0]);
+  return `<div class="strip"><span>Owed to stakeholders <b>${fm(c.liability)}</b></span><span>= Cash held <b>${fm(c.retained)}</b></span><span>+ With businesses <b>${fm(c.receivables)}</b></span><span class="${c.diff?'bad':'ok'}">Difference <b>${fm(c.diff)}</b></span></div>`
+  +due.map(l=>`<div class="alert"><b>${l.maturityDate<TD?'Overdue':'Maturing'}:</b> ${nm(l.stakeholderId)} in ${bn(l.businessId)} is due ${esc(l.maturityDate)}. Outstanding ${fm(l.capital)} principal and ${fm(Math.max(0,l.fixedProfit-l.profitRecv))} profit. Record it under Fixed returns.</div>`).join('')
+  +card('Balances by stakeholder',tbl(['Stakeholder',...BH],[...S.stakeholders.map(s=>[nm(s.id),...bRow(S.bal[s.id])]),['Total',...tot.map(fm)]]));
+},
+profile(){
+  PS=PS||(S.stakeholders[0]||{}).id||'';if(!PS)return need();
+  return card('Stakeholder',`<label>Choose<select data-ps>${SO().map(([v,x])=>`<option value="${v}" ${v==PS?'selected':''}>${x}</option>`).join('')}</select></label>`)
+  +card('Balances',tbl(BH,[bRow(S.bal[PS])]))+card('Regular investments (variable profit)',lotTbl(0,PS))+card('Fixed-return investments',lotTbl(1,PS))+card('Transactions',ledgerTbl(PS,60));
+},
+invest(){
+  return need()+card('Receive money from a stakeholder',form('ci',[['sid','Stakeholder','select',SO()],['amount','Amount','number'],['date','Date','date',TD],['proof','Proof or reference']],'Record deposit'))
+  +card('Invest',form('inv',[['sid','Stakeholder','select',SO()],['bid','Business','select',BO()],['kind','Type','select',[['REGULAR','Regular, variable profit'],['FIXED','Fixed return, fixed period']]],['source','Money comes from','select',[['LIQUID','Liquid savings'],['NEW','New cash just received'],['UNDIST','Undistributed profit']]],['amount','Amount','number'],['date','Investment date','date',TD],['maturity','Maturity date (fixed)','date'],['fixedProfit','Agreed profit (fixed)','number'],['rate','or agreed rate % for the period','number'],['method','Eligible capital method (regular)','select',[['','Choose at each profit'],['CLOSING','Monthly closing balance'],['DAILY','Daily weighted balance'],['MANUAL','Manual']]],['proof','Proof or reference']],'Record investment'))
+  +card('Pay out to a stakeholder',form('wd',[['sid','Stakeholder','select',SO()],['bucket','From','select',[['LIQUID','Liquid savings'],['UNDIST','Undistributed profit'],['DEPOSIT','Deposit scheme']]],['scheme','Deposit scheme','select',[['','None'],...S.schemes.map(s=>[s.id,bn(s.bid)+' '+fm(s.target)])]],['amount','Amount','number'],['date','Date','date',TD],['proof','Proof or reference']],'Record payout'))
+  +card('Move undistributed profit to liquid savings',form('mv',[['sid','Stakeholder','select',SO()],['amount','Amount','number'],['date','Date','date',TD]],'Move'));
+},
+profit(){
+  return need()+card('Record a profit receipt',form('pf',[['bid','Business','select',BO()],['amount','Profit received','number'],['date','Date received','date',TD],['month','Profit period','month',TM],['method','Eligible capital (lots can override)','select',[['CLOSING','Monthly closing balance'],['DAILY','Daily weighted balance'],['MANUAL','Manually entered capital']]],['calc','Allocation','select',[['PROP','Proportional to eligible capital'],['PCT','Custom percentages'],['MANUAL','Fixed or manual amounts']]],['proof','Proof or reference']],'Preview allocation'))+'<div id="pv"></div>';
+},
+fixed(){
+  const ls=S.lots.filter(l=>l.kind=='FIXED'&&l.status=='ACTIVE').sort((a,b)=>a.maturityDate<b.maturityDate?-1:1);let m='';
+  const rows=[];ls.forEach(l=>{const mo=l.maturityDate.slice(0,7);if(mo!=m){m=mo;rows.push({sub:mo})}rows.push([esc(l.maturityDate),nm(l.stakeholderId),bn(l.businessId),fm(l.capital),fm(Math.max(0,l.fixedProfit-l.profitRecv)),l.maturityDate<TD?'<span class="bad">overdue</span>':l.maturityDate<=dstr(7)?'due this week':'upcoming'])});
+  return card('Maturity calendar',tbl(['Maturity','Stakeholder','Business','Principal outstanding','Profit outstanding','State'],rows))
+  +card('Record a repayment (any investment, partial or full)',form('fx',[['lot','Investment','select',LO(l=>l.status=='ACTIVE')],['date','Actual repayment date','date',TD],['principal','Principal returned','number'],['profit','Profit received (fixed-return)','number'],['principalTo','Principal goes to','select',[['LIQUID','Liquid savings'],['REINVEST','Reinvest in a regular lot']]],['sr','Profit to reinvest %','number',0],['sl','Profit to liquid %','number',100],['su','Profit undistributed %','number',0],['proof','Payment proof'],['close','Close when settled','check']],'Record repayment'));
+},
+deposit(){
+  const ps=S.stakeholders.flatMap(s=>[['p'+s.id,esc(s.name)+' share %','number',0],['s'+s.id,esc(s.name)+' surplus','select',[['UNDIST','Keep undistributed'],['LIQUID','Move to liquid']]]]);
+  return need()+card('New monthly deposit scheme',form('sc',[['bid','Business','select',BO()],['target','Monthly target','number'],['startDate','Start date','date',TD],['settleDay','Settlement day of month','number',1],...ps],'Create scheme'))
+  +card('Monthly reconciliation',form('st',[['scheme','Scheme','select',S.schemes.map(s=>[s.id,bn(s.bid)+' '+fm(s.target)])],['month','Month','month',TM],['date','Settlement date','date']],'Reconcile month')+'<p class="m">Profit parked as undistributed that month is applied first, then liquid savings. Any remainder is carried as a pending obligation.</p>')
+  +S.schemes.map(s=>card(`${bn(s.bid)}, target ${fm(s.target)} a month`,tbl(['Stakeholder','Share %','Scheme balance','Funded from profit','Funded from liquid','Pending shortage'],s.members.map(x=>[nm(x.sid),x.pct+'%',fm(x.dep),fm(x.fromProfit),fm(x.fromLiquid),fm(x.pending)])))).join('');
+},
+cash(){
+  const c=S.cash;
+  return `<div class="strip ${c.diff?'bad':'ok'}"><span>Stakeholder liability ${fm(c.liability)}</span><span>Cash ${fm(c.retained)}</span><span>Receivables ${fm(c.receivables)}</span><span>Difference <b>${fm(c.diff)}</b></span></div>`
+  +card('Cash position',tbl(['Item','Amount'],[['Received from stakeholders',fm(c.fromStakeholders)],['Transferred to businesses',fm(c.toBusinesses)],['Profit received from businesses',fm(c.profitReceived)],['Principal returned by businesses',fm(c.principalReturned)],['Paid to stakeholders',fm(c.paidOut)],['Cash retained by administrator',fm(c.retained)],['of which held in deposit schemes',fm(c.inDeposits)],['Money deployed, still owed by businesses',fm(c.receivables)]]))
+  +card('Owed by each business',tbl(['Business','Principal outstanding'],Object.keys(c.byBiz).map(b=>[bn(b),fm(c.byBiz[b])])))
+  +card('Deposit reconciliation history',tbl(['Month','Scheme','Stakeholder','Due','From profit','From liquid','Pending','Surplus'],S.recon.flatMap(r=>JSON.parse(r.summary).map(x=>[esc(r.month),esc(r.scheme),nm(x.sid),fm(x.due),fm(x.fromProfit),fm(x.fromLiquid),fm(x.pending),fm(x.surplus)]))));
+},
+ledger(){return card('Ledger (latest 400 postings)',`<label>Stakeholder<select data-lf><option value="">All</option>${SO().map(([v,x])=>`<option value="${v}" ${v==LF?'selected':''}>${x}</option>`).join('')}</select></label>`+ledgerTbl(LF,400))},
+setup(){
+  const u=S.users[0];
+  return card('Add a stakeholder',form('pty',[['kind','','select',[['stakeholder','Stakeholder']]],['name','Name'],['note','Note']],'Add'))
+  +card('Add a business',form('pty',[['kind','','select',[['business','Business']]],['name','Name'],['note','Note']],'Add'))
+  +card('Second user',`<p class="m">${u?'Current: '+esc(u.email)+', '+(JSON.parse(u.perms||'{}').write?'can record transactions':'view only'):'No second user yet.'} Leave the email empty to remove.</p>`+form('sec',[['email','Google or verified email','email'],['write','Can record transactions','check']],'Save'));
+}};
+function ledgerTbl(sid,n){
+  const rows=S.ledger.filter(r=>!sid||r.sid==sid).slice(0,n),can=S.me.role=='ADMIN'||S.me.perms.write;
+  return tbl(['Date','Type','Stakeholder','Business','Bucket','Amount','Cash effect','Deployed effect','Note','Tx',''],rows.map(r=>[esc(r.date),esc(r.type),nm(r.sid),bn(r.bid),esc(r.bucket),fm(r.amount),fm(r.cash),fm(r.deployed),esc(r.note),esc(r.tx),can&&!/^REV_/.test(r.type)&&!r.ref&&r.id.endsWith('-1')?`<button class="l" data-rev="${esc(r.tx)}">Reverse</button>`:'']));
+}
+function render(){
+  $('#app').innerHTML=`<header><h1>Family Investment Ledger</h1><span class="m">${esc(S.me.email)} (${S.me.role.toLowerCase()})</span><button id="so">Sign out</button></header><nav>${NAV.map(([k,l])=>`<button data-p="${k}" class="${k==page?'on':''}">${l}</button>`).join('')}</nav><main>${PG[page]()}</main>`;
+}
+
+/* ---- Profit preview ---- */
+const rd=()=>[...document.querySelectorAll('#pv tr[data-lot]')].map(tr=>{const g=c=>+tr.querySelector('.'+c).value;return{lot:tr.dataset.lot,eligible:g('el'),pct:g('pc'),amount:g('am'),split:{R:g('sr'),L:g('sl'),U:g('su')}}});
+function rp(r){
+  const inp=(c,v,on)=>`<input class="${c}" type="number" step="0.0001" value="${v}" ${on?'':'readonly'}>`;
+  $('#pv').innerHTML=card('Allocation preview for '+fm(PV.amount),tbl(['Stakeholder','Eligible capital','Share %','Profit','Reinvest %','Liquid %','Undistributed %'],[]).replace(/<tr><td colspan.*<\/tr>/,'')
+    .replace('</table>',r.map(x=>`<tr data-lot="${esc(x.lot)}"><td>${nm(x.sid)}</td><td>${inp('el',x.eligible,x.method=='MANUAL')}</td><td>${inp('pc',x.pct,PV.calc=='PCT')}</td><td>${inp('am',x.amount,PV.calc=='MANUAL')}</td><td>${inp('sr',x.split.R,1)}</td><td>${inp('sl',x.split.L,1)}</td><td>${inp('su',x.split.U,1)}</td></tr>`).join('')+`<tr class="sub"><td colspan="3">Total allocated</td><td colspan="4">${fm(r.reduce((a,x)=>a+x.amount,0))}</td></tr></table>`)
+    +'<p><button data-a="recalc">Recalculate</button> <button data-a="confirm">Confirm and record</button></p><p class="m">Reinvested profit joins the investment and counts from the next period. Percentages in each row must total 100.</p>');
+}
+
+/* ---- Events ---- */
+const H={
+  ci:d=>api('cashIn',d),inv:d=>api('invest',d),wd:d=>api('withdraw',d),mv:d=>api('move',d),pty:d=>api('saveParty',d),
+  pf:async d=>{PV=d;rp(await api('previewProfit',PV))},
+  fx:d=>api('repay',{...d,close:!!d.close,split:{R:d.sr,L:d.sl,U:d.su}}),
+  sc:d=>api('saveScheme',{...d,members:S.stakeholders.filter(s=>+d['p'+s.id]>0).map(s=>({sid:s.id,pct:d['p'+s.id],surplus:d['s'+s.id]}))}),
+  st:d=>api('settle',d),sec:d=>api('setSecondary',{email:d.email,write:!!d.write})
+};
+document.addEventListener('submit',e=>{
+  e.preventDefault();const f=e.target;
+  if(f.id=='em')return emailLogin(false);
+  if(H[f.id])run(()=>H[f.id](Object.fromEntries(new FormData(f))),f.id=='pf');
+});
+document.addEventListener('click',e=>{
+  const t=e.target.closest('button');if(!t)return;
+  if(t.id=='su')return emailLogin(true);
+  if(t.id=='so')return signOut();
+  if(t.dataset.p){page=t.dataset.p;render()}
+  if(t.dataset.rev&&confirm('Reverse transaction '+t.dataset.rev+'? A matching reversal entry will be posted.'))run(()=>api('reverse',{tx:t.dataset.rev}));
+  if(t.dataset.a=='recalc')run(async()=>rp(await api('previewProfit',{...PV,lots:rd()})),1);
+  if(t.dataset.a=='confirm')run(()=>api('recordProfit',{...PV,lots:rd()}));
+});
+document.addEventListener('change',e=>{
+  if('ps' in e.target.dataset){PS=e.target.value;render()}
+  if('lf' in e.target.dataset){LF=e.target.value;render()}
+});
+TOKEN?load().catch(e=>showLogin(e.message)):showLogin();
+</script>
+</body>
+</html>
