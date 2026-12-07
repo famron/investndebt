@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Debt &amp; Investment Tracker v2</title>
+<style>
+*{box-sizing:border-box}
+:root{--teal:#0d9488;--teal2:#0f766e;--teal-deep:#134e4a;--ink:#0f1f1d;--mut:#5f716e;--bg:#e9f4f1;--card:#ffffff;--line:#dce8e4;--red:#dc2626;--green:#15803d;--amber:#b45309;--gold:#f59e0b;--shadow:0 1px 3px rgba(15,60,55,.08),0 8px 24px rgba(15,60,55,.07)}
+html{scroll-behavior:smooth}
+body{font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;margin:0;color:var(--ink);font-size:15px;background:linear-gradient(160deg,#d7efe8 0%,#e9f4f1 38%,#fdf8ec 100%);background-attachment:fixed;min-height:100vh;-webkit-tap-highlight-color:transparent}
+.app{max-width:520px;margin:0 auto;padding-bottom:92px;min-height:100vh}
+header{background:linear-gradient(120deg,#0f766e 0%,#0d9488 55%,#14b8a6 100%);color:#fff;padding:20px 18px 18px;position:sticky;top:0;z-index:5;box-shadow:0 4px 20px rgba(13,92,84,.28);border-radius:0 0 22px 22px}
+header h1{font-size:21px;margin:0;letter-spacing:.2px}
+header p{margin:4px 0 0;font-size:12.5px;opacity:.88}
+main{padding:14px 12px}
+h2{font-size:16px;margin:20px 4px 9px;color:var(--teal-deep);letter-spacing:.2px}
+h3{font-size:14px;margin:14px 0 6px;color:var(--teal-deep)}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:12px;box-shadow:var(--shadow);animation:rise .35s ease both;transition:transform .18s ease,box-shadow .18s ease}
+.card:hover{transform:translateY(-2px);box-shadow:0 2px 6px rgba(15,60,55,.08),0 14px 32px rgba(15,60,55,.12)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{background:linear-gradient(180deg,#ffffff,#f4faf8);border:1px solid var(--line);border-radius:18px;padding:14px;box-shadow:var(--shadow);animation:rise .35s ease both;transition:transform .18s ease,box-shadow .18s ease;position:relative;overflow:hidden}
+.stat::before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:linear-gradient(180deg,var(--teal),#2dd4bf)}
+.stat:hover{transform:translateY(-2px);box-shadow:0 2px 6px rgba(15,60,55,.08),0 14px 32px rgba(15,60,55,.12)}
+.stat b{display:block;font-size:21px;margin-top:3px}
+.stat span{font-size:12px;color:var(--mut)}
+.stat.debt b{color:var(--red)}
+.stat.debt::before{background:linear-gradient(180deg,#f87171,#dc2626)}
+.stat.inv b{color:var(--teal2)}
+.big{font-size:24px;font-weight:700}
+.mut{color:var(--mut);font-size:13px;line-height:1.5}
+.rowline{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid #edf3f1;font-size:14px}
+.rowline:first-of-type{border-top:none}
+.badge{display:inline-block;font-size:11px;padding:3px 10px;border-radius:99px;background:#ccfbf1;color:var(--teal2);font-weight:700}
+.badge.red{background:#fee2e2;color:var(--red)}
+.badge.amber{background:#fef3c7;color:var(--amber)}
+.badge.green{background:#dcfce7;color:var(--green)}
+.badge.grey{background:#e5e7eb;color:#374151}
+input,select,textarea{width:100%;padding:12px 13px;border:1.5px solid #cbdeda;border-radius:12px;font:inherit;margin-bottom:10px;background:#fff;transition:border-color .15s ease,box-shadow .15s ease}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--teal);box-shadow:0 0 0 3px rgba(13,148,136,.18)}
+label{font-size:13px;color:var(--mut);display:block;margin:2px 0 5px;font-weight:600}
+button{font:inherit;padding:13px 16px;border:none;border-radius:14px;background:linear-gradient(120deg,#0f766e,#0d9488);color:#fff;cursor:pointer;width:100%;font-weight:700;box-shadow:0 4px 14px rgba(13,148,136,.32);transition:transform .12s ease,box-shadow .15s ease,filter .15s ease}
+button:hover{filter:brightness(1.07);box-shadow:0 6px 18px rgba(13,148,136,.4)}
+button:active{transform:scale(.97)}
+button.ghost{background:#fff;color:var(--teal2);border:1.5px solid var(--teal);box-shadow:none}
+button.ghost:hover{background:#f0fdfa}
+button.small{width:auto;padding:9px 14px;font-size:13px}
+.msg{font-size:13px;margin:6px 0 0}
+.msg.ok{color:var(--green)} .msg.err{color:var(--red)}
+nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:520px;background:rgba(255,255,255,.92);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:1px solid var(--line);display:flex;z-index:5;box-shadow:0 -4px 20px rgba(15,60,55,.08)}
+nav button{background:none;color:var(--mut);border-radius:0;padding:11px 0 13px;font-size:12px;flex:1;box-shadow:none}
+nav button:hover{color:var(--teal);filter:none}
+nav button.on{color:var(--teal);font-weight:800}
+.txn{font-family:ui-monospace,Menlo,monospace;font-size:12px;background:#f0f7f4;border-radius:6px;padding:2px 6px;word-break:break-all}
+.hidden{display:none}
+.center{text-align:center}
+.login{max-width:420px;margin:40px auto 0;padding:0 16px}
+.login .card{padding:22px}
+.pill{display:inline-block;background:#ccfbf1;color:var(--teal2);border-radius:99px;padding:4px 12px;font-size:12px;font-weight:700}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:8px 4px;border-bottom:1px solid #edf3f1;text-align:left;vertical-align:top}
+th{color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.4px}
+tr:hover td{background:#f8fcfb}
+.dest input{margin-bottom:4px;padding:8px 9px}
+.chk{display:block;font-size:14px;color:var(--ink);margin-bottom:6px;font-weight:400}
+.chk input{width:auto;margin-right:8px}
+@media (min-width:720px){
+  .app{max-width:1060px;padding-bottom:96px}
+  header{padding:26px 28px 22px}
+  header h1{font-size:26px}
+  header p{font-size:13.5px}
+  main{padding:20px 24px}
+  .grid{grid-template-columns:repeat(3,1fr);gap:14px}
+  .stat b{font-size:24px}
+  nav{max-width:1060px}
+  nav button{font-size:13px;padding:13px 0 15px}
+  #tab-add .card,#tab-manage .card,#tab-add h2,#tab-manage h2,#tab-cash .card{max-width:680px;margin-left:auto;margin-right:auto}
+  #tab-add h2,#tab-manage h2{margin-top:22px}
+  .login{margin-top:70px}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+<header><h1>Debt &amp; Investment</h1><p>Regular + fixed-return investments, profit destinations &amp; cash reconciliation — in Taka</p></header>
+
+<!-- LOGIN -->
+<div id="loginView" class="login hidden">
+  <div class="card">
+    <h2 style="margin-top:0">Log in</h2>
+    <label>Email</label>
+    <input id="lemail" type="email" placeholder="you@example.com" autocomplete="username">
+    <label>Password</label>
+    <input id="lpw" type="password" placeholder="Password" autocomplete="current-password">
+    <button onclick="doLogin()">Log in</button>
+    <p class="msg err" id="loginMsg"></p>
+    <button class="ghost" style="margin-top:10px" onclick="doGoogleLogin()">Continue with Google</button>
+    <p class="mut" style="margin-top:10px">Google sign-in only works from the Apps Script web app link (/exec) while signed in to Google — GitHub Pages cannot do Google OAuth without a client ID. If the button fails here, open the /exec link and sign in with Google there. Your admin must have enabled Google login for your account.</p>
+    <p class="mut" style="margin-top:14px">Only the admin and one secondary user can log in. Passwords are stored hashed, never in plain text.</p>
+  </div>
+</div>
+
+<!-- MAIN -->
+<main id="mainView" class="hidden">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin:4px 2px 10px">
+    <span class="pill" id="whoPill"></span>
+    <button class="small ghost" onclick="doLogout()">Log out</button>
+  </div>
+
+  <!-- DASHBOARD -->
+  <section id="tab-dash">
+    <div class="grid">
+      <div class="stat inv"><span>Total invested</span><b id="tInvested">—</b></div>
+      <div class="stat debt"><span>Total liability (all stakeholders)</span><b id="tLiab">—</b></div>
+      <div class="stat"><span>Profit received</span><b id="tProfit">—</b></div>
+      <div class="stat"><span>Cash available (held by admin)</span><b id="tCash">—</b></div>
+      <div class="stat"><span>Deployed to businesses</span><b id="tDeployed">—</b></div>
+      <div class="stat"><span>Receivables (fixed profit due)</span><b id="tRecv">—</b></div>
+    </div>
+    <div class="card" id="reconCard"></div>
+    <h2>What I owe — by person (liability)</h2>
+    <div id="debtList"></div>
+    <h2>Businesses</h2>
+    <div id="bizList"></div>
+    <h2>Maturity calendar — fixed lots due within 30 days</h2>
+    <div id="dueList"></div>
+    <h2>Fixed-term investments</h2>
+    <div id="fixedList"></div>
+    <h2>Deposit schemes</h2>
+    <div id="schemeList"></div>
+  </section>
+
+  <!-- ADD -->
+  <section id="tab-add" class="hidden">
+    <h2 style="margin-top:4px">Add investment / savings (a new lot)</h2>
+    <div class="card">
+      <label>Date</label><input type="date" id="iDate">
+      <label>Business</label><select id="iBiz"></select>
+      <label>From (stakeholder)</label><select id="iStake"></select>
+      <label>Type</label><select id="iType" onchange="toggleModality()"><option value="Invested">Invested — goes into the business</option><option value="Savings">Savings — I just hold it (liquid)</option></select>
+      <label>Modality</label><select id="iMod" onchange="toggleModality()"><option value="Open">Open-ended — regular variable profit</option><option value="Fixed">Fixed-term — agreed return, matures on a date</option></select>
+      <label>Profit calculation</label><select id="iCalc"><option value="Proportional">Proportional to invested capital</option><option value="CustomPct">Custom profit-sharing %</option><option value="Fixed">Fixed agreed profit</option><option value="Manual">Manual allocations</option></select>
+      <div id="fixedFields" class="hidden">
+        <label>Term (months)</label><input type="number" id="iTerm" min="1" placeholder="e.g. 2">
+        <label>Agreed fixed profit (৳)</label><input type="number" id="iFixedProfit" min="0" placeholder="e.g. 1000">
+        <label>…or fixed return rate (total % over the term)</label><input type="number" id="iFixedRate" min="0" step="0.01" placeholder="e.g. 19.23">
+        <p class="mut">Fixed lots are excluded from monthly variable-profit splits. Maturity date is set automatically.</p>
+      </div>
+      <label>Amount (৳)</label><input type="number" id="iAmt" min="1" placeholder="e.g. 5000">
+      <label>Transaction ID (proof)</label><input id="iTxn" placeholder="e.g. bKash / bank txn id">
+      <label>Note</label><input id="iNote" placeholder="Optional — e.g. agreement permits monthly profit">
+      <button onclick="saveInvestment()">Save investment</button>
+      <p class="msg" id="iMsg"></p>
+    </div>
+
+    <h2>Convert savings to investment</h2>
+    <div class="card">
+      <label>Date</label><input type="date" id="cDate">
+      <label>Whose savings</label><select id="cStake" onchange="updateConvAvail()"></select>
+      <p class="mut" id="convAvail"></p>
+      <label>Invest in business</label><select id="cBiz"></select>
+      <label>Amount to convert (৳)</label><input type="number" id="cAmt" min="1" placeholder="e.g. 2000">
+      <label>Transaction ID (proof)</label><input id="cTxn" placeholder="e.g. bKash / bank txn id">
+      <label>Note</label><input id="cNote" placeholder="Optional">
+      <button onclick="saveConvert()">Convert savings</button>
+      <p class="msg" id="cvMsg"></p>
+      <p class="mut">Savings go down, invested goes up, total liability stays the same. You cannot convert more than that person's available savings.</p>
+    </div>
+
+    <h2>Record monthly profit — preview first, then confirm</h2>
+    <div class="card">
+      <label>Date</label><input type="date" id="pDate">
+      <label>Business</label><select id="pBiz"></select>
+      <label>Profit belongs to</label><select id="pAlloc"></select>
+      <label>For which month</label><input type="month" id="pMonth">
+      <label>Calculation basis</label><select id="pBasis"><option value="ClosingBalance">Monthly closing balance</option><option value="DailyWeighted">Daily weighted balance</option><option value="Manual">Manually specified eligible capital</option></select>
+      <label>Profit-sharing method</label><select id="pMethod" onchange="toggleProfitMethod()"><option value="Proportional">Proportional to eligible invested capital</option><option value="CustomPct">Custom stakeholder percentages</option><option value="Manual">Manually entered allocations</option></select>
+      <label>On which amount (৳) — the capital this profit was calculated on</label><input type="number" id="pOnAmt" min="0" placeholder="Leave blank to use the eligible invested total">
+      <div id="profStakeBox"><label>Applicable stakeholders (tick; leave all unticked for everyone)</label><div id="profStakeList"></div></div>
+      <div id="customPctBox" class="hidden"><label>Custom % per stakeholder (must total 100)</label><div id="customPctList"></div></div>
+      <div id="manualAllocBox" class="hidden"><label>Manual allocation per stakeholder (must total the receipt)</label><div id="manualAllocList"></div></div>
+      <label>Profit received from business (৳)</label><input type="number" id="pAmt" min="1" placeholder="Total amount the business paid out">
+      <label>Transaction ID (proof)</label><input id="pTxn" placeholder="e.g. bKash / bank txn id">
+      <label>Note</label><input id="pNote" placeholder="e.g. November profit">
+      <button onclick="previewProfitForm()">Preview allocation</button>
+      <p class="msg" id="pPrevMsg"></p>
+      <div id="profitPreview"></div>
+      <div id="confirmProfitBox" class="hidden">
+        <button onclick="confirmProfitForm()">Confirm — record this profit receipt</button>
+      </div>
+      <p class="msg" id="pMsg"></p>
+      <p class="mut">Profit generated by the business, profit received by you, profit allocated to each stakeholder, profit reinvested and profit withdrawn are different events — each is recorded separately and shown separately.</p>
+    </div>
+
+    <h2>Record a fixed-term repayment</h2>
+    <div class="card">
+      <label>Date</label><input type="date" id="rDate">
+      <label>Fixed lot</label><select id="rLot" onchange="updateRepayInfo()"></select>
+      <p class="mut" id="repayInfo"></p>
+      <label>Principal returned (৳) — part or all</label><input type="number" id="rPrincipal" min="0" placeholder="e.g. 5200">
+      <label>Principal goes to</label><select id="rPrincipalDest"><option value="Liquid">Liquid savings</option><option value="Reinvest">Reinvest in the business</option></select>
+      <label>Fixed profit received (৳)</label><input type="number" id="rProfit" min="0" placeholder="e.g. 1000">
+      <label>Profit goes to</label><select id="rProfitDest"><option value="Liquid">Liquid savings</option><option value="Reinvest">Add to investment (reinvest)</option><option value="Undistributed">Keep as undistributed profit</option></select>
+      <label>Transaction ID (proof)</label><input id="rTxn" placeholder="e.g. bKash / bank txn id">
+      <label>Note</label><input id="rNote" placeholder="Optional">
+      <button onclick="saveRepayment()">Record repayment</button>
+      <p class="msg" id="rMsg"></p>
+      <p class="mut">The lot closes automatically when all principal is returned and the agreed profit is settled. Partial repayments keep it open as Partial.</p>
+    </div>
+
+    <h2>Withdraw investment (open lots only)</h2>
+    <div class="card">
+      <label>Date</label><input type="date" id="wDate">
+      <label>Lot</label><select id="wLot" onchange="updateWithdrawMax()"></select>
+      <p class="mut" id="wMax"></p>
+      <label>Amount to withdraw (৳)</label><input type="number" id="wAmt" min="1" placeholder="e.g. 5200">
+      <button class="small ghost" onclick="withdrawAll()" style="margin-bottom:10px">Withdraw everything still held in this lot</button>
+      <label>Transaction ID (proof)</label><input id="wTxn" placeholder="e.g. bKash / bank txn id">
+      <label>Note</label><input id="wNote" placeholder="Optional">
+      <button onclick="saveWithdrawal()">Withdraw investment</button>
+      <p class="msg" id="wMsg"></p>
+      <p class="mut">This returns invested principal to the stakeholder — part of it, or all of it. Fixed lots cannot be withdrawn here; use the fixed repayment form above.</p>
+    </div>
+
+    <h2>Create a fixed monthly deposit scheme</h2>
+    <div class="card">
+      <label>Business</label><select id="dsBiz"></select>
+      <label>Pot name</label><input id="dsPot" value="Deposit" placeholder="e.g. Deposit">
+      <label>Monthly target — common amount (৳)</label><input type="number" id="dsTarget" min="1" placeholder="e.g. 2000">
+      <label>Start date</label><input type="date" id="dsStart">
+      <label>Monthly settlement day</label><input type="number" id="dsDay" min="1" max="28" value="1">
+      <label>Members — % of the target (must total 100) or a fixed amount each</label>
+      <div id="dsMembers"></div>
+      <label>Note</label><input id="dsNote" placeholder="Optional">
+      <button onclick="saveScheme()">Create scheme</button>
+      <p class="msg" id="dsMsg"></p>
+      <p class="mut">Example: target ৳2,000 — Myself 60% = ৳1,200, Son 25% = ৳500, Wife 15% = ৳300. Leave a member's % blank and set a fixed amount instead to use fixed amounts.</p>
+    </div>
+
+    <h2>Reconcile a deposit month</h2>
+    <div class="card">
+      <label>Date</label><input type="date" id="dmDate">
+      <label>Scheme</label><select id="dmScheme"></select>
+      <label>Month</label><input type="month" id="dmMonth">
+      <label>Surplus profit goes to</label><select id="dmSurplus"><option value="Liquid">Liquid savings</option><option value="Undistributed">Undistributed profit</option></select>
+      <button onclick="saveReconcile()">Reconcile this month</button>
+      <p class="msg" id="dmMsg"></p>
+      <p class="mut">Each member's target is funded from their eligible profit in this business first, then from liquid savings. Any shortfall is recorded as a pending obligation — never as a negative balance.</p>
+    </div>
+
+    <h2>Withdraw from a deposit scheme</h2>
+    <div class="card">
+      <label>Date</label><input type="date" id="dwDate">
+      <label>Scheme</label><select id="dwScheme"></select>
+      <label>Stakeholder</label><select id="dwStake"></select>
+      <p class="mut" id="dwBal"></p>
+      <label>Amount (৳)</label><input type="number" id="dwAmt" min="1" placeholder="e.g. 1000">
+      <label>Destination</label><select id="dwDest"><option value="Liquid">Back to liquid savings</option><option value="PaidOut">Pay out to the stakeholder</option></select>
+      <label>Transaction ID (proof)</label><input id="dwTxn" placeholder="e.g. bKash / bank txn id">
+      <label>Note</label><input id="dwNote" placeholder="Optional">
+      <button onclick="saveDepWithdrawal()">Withdraw deposit</button>
+      <p class="msg" id="dwMsg"></p>
+    </div>
+
+    <h2>Record a payment</h2>
+    <div class="card">
+      <label>Date</label><input type="date" id="payDate">
+      <label>Direction</label>
+      <select id="payDir">
+        <option value="Out to stakeholder">Paid out — to a stakeholder (reduces liquid owed)</option>
+        <option value="Received from stakeholder">Received — from a stakeholder (proof only)</option>
+        <option value="Received from business">Received — from a business (proof only)</option>
+        <option value="Out to business">Paid out — to a business (proof only)</option>
+      </select>
+      <label>Party / business</label><input id="payParty" placeholder="Person or business name">
+      <label>Business (if related)</label><select id="payBiz"></select>
+      <label>Amount (৳)</label><input type="number" id="payAmt" min="1" placeholder="e.g. 2000">
+      <label>Transaction ID (proof)</label><input id="payTxn" placeholder="Required for proof">
+      <label>Method</label><input id="payMethod" placeholder="bKash / Nagad / Bank / Cash">
+      <label>Note</label><input id="payNote" placeholder="e.g. November profit paid to Son">
+      <button onclick="savePayment()">Save payment</button>
+      <p class="msg" id="payMsg"></p>
+    </div>
+  </section>
+
+  <!-- CASH -->
+  <section id="tab-cash" class="hidden">
+    <h2 style="margin-top:4px">Reconciliation — cash vs liability</h2>
+    <div class="card" id="reconDetail"></div>
+    <h2>Cash ledger</h2>
+    <div id="cashList"></div>
+  </section>
+
+  <!-- PROOF -->
+  <section id="tab-proof" class="hidden">
+    <h2 style="margin-top:4px">Payment proof</h2>
+    <div id="proofList"></div>
+    <h2>Profit received</h2>
+    <div id="profitHist"></div>
+    <h2>Profit allocated — where each share went</h2>
+    <div id="allocHist"></div>
+    <h2>Audit log</h2>
+    <div id="auditList"></div>
+  </section>
+
+  <!-- MANAGE -->
+  <section id="tab-manage" class="hidden">
+    <h2 style="margin-top:4px">Add a business</h2>
+    <div class="card">
+      <input id="bName" placeholder="Business name">
+      <input id="bOwner" placeholder="Owner name (optional)">
+      <label>Profit calculation for this business</label>
+      <select id="bCalc"><option value="Proportional">Proportional to invested capital</option><option value="CustomPct">Custom profit-sharing %</option><option value="Fixed">Fixed agreed profit</option><option value="Manual">Manual allocations</option></select>
+      <button onclick="saveBusiness()">Add business</button>
+      <p class="msg" id="bMsg"></p>
+    </div>
+    <h2>Add a stakeholder</h2>
+    <div class="card">
+      <input id="sName" placeholder="Name">
+      <input id="sRel" placeholder="Relation — e.g. Son, Wife">
+      <button onclick="saveStakeholder()">Add stakeholder</button>
+      <p class="msg" id="sMsg"></p>
+    </div>
+    <div id="adminBox" class="hidden">
+      <h2>Users (admin only — max 2: 1 Admin + 1 Secondary)</h2>
+      <div class="card" id="userList"></div>
+      <div class="card">
+        <h2 style="margin-top:0">Add the secondary user</h2>
+        <input id="uEmail" type="email" placeholder="Secondary user email">
+        <input id="uPw" type="password" placeholder="Password (min 6 characters)">
+        <label>Permissions</label>
+        <div id="uPerms"></div>
+        <label>Login method</label>
+        <select id="uAuth"><option value="Password">Email + password</option><option value="Google">Google account</option><option value="Password,Google">Both</option></select>
+        <button onclick="saveUser()">Add secondary user</button>
+        <p class="msg" id="uMsg"></p>
+      </div>
+    </div>
+    <h2>Change my password</h2>
+    <div class="card">
+      <input id="cOld" type="password" placeholder="Current password">
+      <input id="cNew" type="password" placeholder="New password (min 6 characters)">
+      <button onclick="savePw()">Change password</button>
+      <p class="msg" id="cMsg"></p>
+    </div>
+  </section>
+</main>
+
+<nav id="nav" class="hidden">
+  <button data-tab="dash" class="on" onclick="showTab('dash')">Dashboard</button>
+  <button data-tab="add" onclick="showTab('add')">Add</button>
+  <button data-tab="cash" onclick="showTab('cash')">Cash</button>
+  <button data-tab="proof" onclick="showTab('proof')">Proof</button>
+  <button data-tab="manage" onclick="showTab('manage')">Manage</button>
+</nav>
+</div>
+
+<script>
+var store = { get: function(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }, set: function(k,v){ try { localStorage.setItem(k,v); } catch(e){} }, del: function(k){ try { localStorage.removeItem(k); } catch(e){} } };
+var token = store.get('dit2_token') || '';
+var DATA = null;
+var PREVIEW = null;
+function tk(n){ return '৳' + Number(n||0).toLocaleString('en-IN', {maximumFractionDigits: 0}); }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+function today(){ return new Date().toISOString().slice(0,10); }
+function show(el, on){ document.getElementById(el).classList.toggle('hidden', !on); }
+// The Apps Script web app URL — the JSON API this page talks to.
+// After pasting Code.gs into the Apps Script project bound to the
+// "Debt_N_Investment_v2" sheet and deploying a new version (Execute as
+// Me, Who has access: Anyone), paste the deployed /exec URL here.
+// Only this file goes in the public GitHub repo — never Code.gs.
+var WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbxQJT8LWNdWaciGr7iNOsebT0mM6xp-ItMo7HKj5C4gacgGKfT52EgppBa2IjeNFNc2Rg/exec';
+
+// Same pattern as v1: plain GET ?fn=...&args=... avoids the CORS
+// preflight and survives the /exec redirect. The server answers
+// { ok: true, result: ... } or { ok: false, error: ... }.
+function run(fn, args, ok, fail){
+  var onFail = fail || function(m){ alert(m); };
+  var url = WEB_APP_URL + '?fn=' + encodeURIComponent(fn) + '&args=' + encodeURIComponent(JSON.stringify(args || []));
+  fetch(url)
+    .then(function(res){ return res.json(); })
+    .then(function(out){
+      if (out.ok) { if (ok) ok(out.result); }
+      else onFail(out.error || 'Something went wrong.');
+    })
+    .catch(function(e){ onFail(e.message || 'Something went wrong.'); });
+}
+function doLogin(){
+  var email = document.getElementById('lemail').value.trim();
+  var pw = document.getElementById('lpw').value;
+  if(!email || !pw){ document.getElementById('loginMsg').textContent = 'Enter your email and password.'; return; }
+  run('login', [email, pw], function(r){
+    if(!r.ok){ document.getElementById('loginMsg').textContent = r.error; return; }
+    token = r.token; store.set('dit2_token', token);
+    document.getElementById('lpw').value = '';
+    load();
+  });
+}
+function doGoogleLogin(){
+  run('loginWithGoogle', [], function(r){
+    if(!r.ok){ document.getElementById('loginMsg').textContent = r.error; return; }
+    token = r.token; store.set('dit2_token', token);
+    load();
+  }, function(m){ document.getElementById('loginMsg').textContent = m; });
+}
+function doLogout(){
+  if(token) run('logout', [token], function(){});
+  token = ''; store.del('dit2_token');
+  show('loginView', true); show('mainView', false); show('nav', false);
+}
+function showTab(t){
+  ['dash','add','cash','proof','manage'].forEach(function(x){ show('tab-'+x, x===t); });
+  document.querySelectorAll('nav button').forEach(function(b){ b.classList.toggle('on', b.dataset.tab===t); });
+}
+function fillSelect(id, items, first){
+  var el = document.getElementById(id);
+  el.innerHTML = items.map(function(x){ return '<option value="'+esc(x.v)+'">'+esc(x.t)+'</option>'; }).join('');
+  if(first) el.innerHTML = '<option value="">'+esc(first)+'</option>' + el.innerHTML;
+}
+function namesOpt(names){ return names.map(function(n){ return {v:n, t:n}; }); }
+function msg(id, text, ok){
+  var el = document.getElementById(id); el.textContent = text; el.className = 'msg ' + (ok ? 'ok' : 'err');
+}
+function fmtMonth(v){ var m = String(v||'').match(/^(\d{4})-(\d{2})$/); if(!m) return v||'—'; var months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']; return months[Number(m[2])-1]+' '+m[1]; }
+function lotHeld(lotId){
+  var lot = null;
+  (DATA.investments||[]).forEach(function(x){ if(x.lotId===lotId) lot = x; });
+  if(!lot) return 0;
+  var held = lot.amount;
+  (DATA.withdrawals||[]).forEach(function(w){ if(w.lotId===lotId) held -= w.amount; });
+  (DATA.repayments||[]).forEach(function(r){ if(r.lotId===lotId) held -= r.principalReturned; });
+  return Math.max(0, held);
+}
+function badgeFor(status){
+  if(status==='Matured') return '<span class="badge amber">Matured</span>';
+  if(status==='Closed') return '<span class="badge">Closed</span>';
+  if(status==='Partial') return '<span class="badge amber">Partial</span>';
+  return '<span class="badge green">Active</span>';
+}
+function reconHtml(){
+  var r = DATA.reconciliation;
+  return '<div style="display:flex;justify-content:space-between;align-items:baseline"><b>Reconciliation</b><span class="badge '+(r.difference===0?'green':'red')+'">'+(r.difference===0?'Balanced':'Difference '+tk(r.difference))+'</span></div>'
+    + '<div class="rowline"><span>Total stakeholder liability</span><b>'+tk(r.totalLiability)+'</b></div>'
+    + '<div class="rowline"><span>Cash available (held by admin)</span><b>'+tk(r.cashAvailable)+'</b></div>'
+    + '<div class="rowline"><span>Deployed to businesses</span><b>'+tk(r.deployed)+'</b></div>'
+    + '<div class="rowline"><span>Cash + deployed</span><b>'+tk(r.cashAvailable + r.deployed)+'</b></div>'
+    + '<div class="rowline"><span>Receivables — fixed profit not yet received</span><b>'+tk(r.receivables)+'</b></div>'
+    + '<p class="mut">'+esc(r.explanation)+'</p>';
+}
+function load(){
+  if(!token){ show('loginView', true); show('mainView', false); show('nav', false); return; }
+  run('getData', [token], function(d){
+    DATA = d;
+    show('loginView', false); show('mainView', true); show('nav', true);
+    document.getElementById('whoPill').textContent = d.me.email + ' · ' + d.me.role;
+    document.getElementById('tInvested').textContent = tk(d.totals.invested);
+    document.getElementById('tLiab').textContent = tk(d.totals.liability);
+    document.getElementById('tProfit').textContent = tk(d.totals.profitReceived);
+    document.getElementById('tCash').textContent = tk(d.totals.cashAvailable);
+    document.getElementById('tDeployed').textContent = tk(d.totals.deployed);
+    document.getElementById('tRecv').textContent = tk(d.totals.receivables);
+    document.getElementById('reconCard').innerHTML = reconHtml();
+    document.getElementById('reconDetail').innerHTML = reconHtml()
+      + '<div class="rowline"><span>Cash in (all time)</span><b>'+tk(d.totals.cashIn)+'</b></div>'
+      + '<div class="rowline"><span>Cash out (all time)</span><b>'+tk(d.totals.cashOut)+'</b></div>'
+      + '<div class="rowline"><span>Profit allocated</span><b>'+tk(d.totals.profitAllocated)+'</b></div>'
+      + '<div class="rowline"><span>Profit reinvested</span><b>'+tk(d.totals.profitReinvested)+'</b></div>'
+      + '<div class="rowline"><span>Undistributed profit</span><b>'+tk(d.totals.undistributed)+'</b></div>'
+      + '<div class="rowline"><span>In deposit schemes</span><b>'+tk(d.totals.deposited)+'</b></div>';
+    var names = d.stakeholders.map(function(s){ return s.name; });
+    var biz = d.businesses.map(function(b){ return b.name; });
+    fillSelect('iBiz', namesOpt(biz)); fillSelect('pBiz', namesOpt(biz)); fillSelect('payBiz', namesOpt(biz), '— none —');
+    fillSelect('iStake', namesOpt(names)); fillSelect('cStake', namesOpt(names)); fillSelect('cBiz', namesOpt(biz));
+    fillSelect('dsBiz', namesOpt(biz)); fillSelect('dwStake', namesOpt(names));
+    fillSelect('pAlloc', namesOpt(names), 'Split by invested share (usual)');
+    fillSelect('dmScheme', d.schemes.map(function(s){ return {v:s.schemeId, t:s.pot+' · '+s.business+' (target '+tk(s.monthlyTarget)+'/mo)'}; }));
+    fillSelect('dwScheme', d.schemes.map(function(s){ return {v:s.schemeId, t:s.pot+' · '+s.business}; }));
+    var openLots = (d.investments||[]).filter(function(x){ return x.type==='Invested' && x.modality==='Open' && lotHeld(x.lotId) > 0.005; });
+    fillSelect('wLot', openLots.map(function(x){ return {v:x.lotId, t:x.stakeholder+' · '+x.business+' · '+tk(lotHeld(x.lotId))+' left ('+x.lotId+')'}; }));
+    var fixedOpen = (d.fixedTerms||[]).filter(function(f){ return f.status!=='Closed'; });
+    fillSelect('rLot', fixedOpen.map(function(f){ return {v:f.lotId, t:f.stakeholder+' · '+f.business+' · '+tk(f.held)+' left, matures '+f.maturesOn+' ('+f.lotId+')'}; }));
+    ['iDate','pDate','payDate','cDate','rDate','wDate','dsStart','dmDate','dwDate'].forEach(function(id){ var el=document.getElementById(id); if(!el.value) el.value = today(); });
+    document.getElementById('profStakeList').innerHTML = d.stakeholders.map(function(s){
+      return '<label class="chk"><input type="checkbox" class="profStake" value="'+esc(s.name)+'">'+esc(s.name)+(s.isSelf?' (you)':'')+'</label>';
+    }).join('');
+    document.getElementById('customPctList').innerHTML = d.stakeholders.map(function(s){
+      return '<label>'+esc(s.name)+' %</label><input type="number" class="customPct" data-name="'+esc(s.name)+'" min="0" max="100" step="0.01" placeholder="e.g. 50">';
+    }).join('');
+    document.getElementById('manualAllocList').innerHTML = d.stakeholders.map(function(s){
+      return '<label>'+esc(s.name)+' — allocated ৳</label><input type="number" class="manualAlloc" data-name="'+esc(s.name)+'" min="0" placeholder="0">';
+    }).join('');
+    document.getElementById('dsMembers').innerHTML = d.stakeholders.map(function(s){
+      return '<div class="card" style="padding:10px 12px;margin-bottom:8px"><b>'+esc(s.name)+'</b><div style="display:flex;gap:8px"><input type="number" class="dsPct" data-name="'+esc(s.name)+'" min="0" max="100" step="0.01" placeholder="% of target" style="margin-bottom:0"><input type="number" class="dsFixed" data-name="'+esc(s.name)+'" min="0" placeholder="or fixed ৳" style="margin-bottom:0"></div></div>';
+    }).join('');
+    document.getElementById('uPerms').innerHTML = ['view','add_investment','add_profit','add_payment','manage'].map(function(p){
+      return '<label class="chk"><input type="checkbox" class="uPerm" value="'+p+'"'+(p==='view'?' checked':'')+'>'+p+'</label>';
+    }).join('');
+    document.getElementById('debtList').innerHTML = d.stakeholders.filter(function(s){ return !s.isSelf; }).map(function(s){
+      return '<div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><b>'+esc(s.name)+'</b><span class="badge red">Owe '+tk(s.total)+'</span></div>'
+      + '<div class="rowline"><span>Regular investments</span><b>'+tk(s.regularInvested)+'</b></div>'
+      + '<div class="rowline"><span>Fixed-return investments</span><b>'+tk(s.fixedInvested)+'</b></div>'
+      + '<div class="rowline"><span>Liquid — savings</span><b>'+tk(s.savings)+'</b></div>'
+      + '<div class="rowline"><span>Liquid — profit share</span><b>'+tk(s.profitLiquid)+'</b></div>'
+      + '<div class="rowline"><span>Undistributed profit</span><b>'+tk(s.undistributed)+'</b></div>'
+      + '<div class="rowline"><span>Deposit balance</span><b>'+tk(s.depositBalance)+'</b></div>'
+      + '<div class="rowline"><span>Paid out</span><b>'+tk(s.payouts)+'</b></div>'
+      + '<div class="mut">Profit allocated '+tk(s.profitAllocated)+' · of which reinvested '+tk(s.profitReinvested)+'</div></div>';
+    }).join('') || '<p class="mut">No other stakeholders yet.</p>';
+    document.getElementById('bizList').innerHTML = d.businesses.map(function(b){
+      return '<div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><b>'+esc(b.name)+'</b><span class="badge">'+b.pct.toFixed(1)+'% profit</span></div>'
+      + '<div class="rowline"><span>Invested</span><b>'+tk(b.invested)+'</b></div>'
+      + '<div class="rowline"><span>Profit received</span><b>'+tk(b.profit)+'</b></div>'
+      + '<div class="rowline"><span>Fixed lots outstanding</span><b>'+tk(b.fixedOutstanding)+'</b></div>'
+      + '<div class="mut">'+esc(b.owner||'')+(b.startDate?' · from '+esc(b.startDate):'')+' · calc: '+esc(b.calcMethod)+'</div></div>';
+    }).join('') || '<p class="mut">No businesses yet.</p>';
+    document.getElementById('dueList').innerHTML = (d.dueSoon||[]).map(function(f){
+      return '<div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><b>'+esc(f.stakeholder)+' · '+esc(f.business)+'</b>'+badgeFor(f.status)+'</div>'
+      + '<div class="rowline"><span>Matures</span><b>'+esc(f.maturesOn)+(f.dueInDays!=null?(f.dueInDays<0?' ('+Math.abs(f.dueInDays)+' days overdue)':f.dueInDays===0?' (today)':' (in '+f.dueInDays+' days)'):'')+'</b></div>'
+      + '<div class="rowline"><span>Principal outstanding</span><b>'+tk(f.held)+'</b></div>'
+      + '<div class="rowline"><span>Profit outstanding</span><b>'+tk(f.profitOutstanding)+'</b></div></div>';
+    }).join('') || '<p class="mut">Nothing maturing in the next 30 days.</p>';
+    document.getElementById('fixedList').innerHTML = (d.fixedTerms||[]).map(function(f){
+      return '<div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><b>'+esc(f.stakeholder)+' · '+esc(f.business)+'</b>'+badgeFor(f.status)+'</div>'
+      + '<div class="rowline"><span>Principal (original)</span><b>'+tk(f.amount)+'</b></div>'
+      + '<div class="rowline"><span>Principal still held</span><b>'+tk(f.held)+'</b></div>'
+      + '<div class="rowline"><span>Term</span><b>'+f.termMonths+' months · matures '+esc(f.maturesOn||'—')+'</b></div>'
+      + '<div class="rowline"><span>Agreed profit</span><b>'+tk(f.fixedProfit)+'</b></div>'
+      + '<div class="rowline"><span>Profit received</span><b>'+tk(f.profitReceived)+'</b></div>'
+      + '<div class="rowline"><span>Profit outstanding</span><b>'+tk(f.profitOutstanding)+'</b></div></div>';
+    }).join('') || '<p class="mut">No fixed-term investments. Open-ended investments stay invested until withdrawn.</p>';
+    document.getElementById('schemeList').innerHTML = (d.schemes||[]).map(function(sc){
+      return '<div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><b>'+esc(sc.pot)+' · '+esc(sc.business)+'</b><span class="badge">Total '+tk(sc.total)+'</span></div>'
+      + '<div class="rowline"><span>Monthly target</span><b>'+tk(sc.monthlyTarget)+' · settles day '+sc.settlementDay+'</b></div>'
+      + sc.members.map(function(m){ return '<div class="rowline"><span>'+esc(m.stakeholder)+(m.fixedAmount?' · fixed '+tk(m.fixedAmount):' · '+m.pct+'%')+'</span><b>'+tk(m.balance)+(m.shortage>0?' · short '+tk(m.shortage):'')+'</b></div>'; }).join('') + '</div>';
+    }).join('') || '<p class="mut">No deposit schemes yet.</p>';
+    document.getElementById('cashList').innerHTML = d.cashLedger.length ? '<div class="card"><table><tr><th>Date</th><th>Type</th><th>In / Out</th><th>Amount</th><th>Txn ID</th></tr>'
+      + d.cashLedger.map(function(c){
+        return '<tr><td>'+esc(c.date)+'</td><td>'+esc(c.type)+'<br><b>'+esc(c.party)+'</b>'+(c.business?' · '+esc(c.business):'')+(c.note?'<br><span class="mut">'+esc(c.note)+'</span>':'')+'</td><td>'+(c.direction==='In'?'<span class="badge green">In</span>':'<span class="badge red">Out</span>')+'</td><td>'+tk(c.amount)+'</td><td>'+(c.txn?'<span class="txn">'+esc(c.txn)+'</span>':'—')+'</td></tr>';
+      }).join('') + '</table></div>' : '<p class="mut">No cash movements yet.</p>';
+    document.getElementById('proofList').innerHTML = d.payments.length ? '<div class="card"><table><tr><th>Date</th><th>What</th><th>Amount</th><th>Txn ID</th></tr>'
+      + d.payments.map(function(p){
+        return '<tr><td>'+esc(p.date)+'</td><td>'+esc(p.direction)+'<br><b>'+esc(p.party)+'</b>'+(p.business?' · '+esc(p.business):'')+(p.method?'<br><span class="mut">'+esc(p.method)+'</span>':'')+(p.note?'<br><span class="mut">'+esc(p.note)+'</span>':'')+'</td><td>'+tk(p.amount)+'</td><td>'+(p.txn?'<span class="txn">'+esc(p.txn)+'</span>':'—')+'</td></tr>';
+      }).join('') + '</table></div>' : '<p class="mut">No payments recorded yet.</p>';
+    document.getElementById('profitHist').innerHTML = d.receipts.length ? '<div class="card"><table><tr><th>Date</th><th>Business</th><th>Profit received</th><th>Month</th><th>On amount</th><th>Basis / Method</th></tr>'
+      + d.receipts.map(function(p){ return '<tr><td>'+esc(p.date)+'</td><td>'+esc(p.business)+'</td><td>'+tk(p.amount)+'</td><td>'+esc(fmtMonth(p.forMonth))+'</td><td>'+(p.onAmount?tk(p.onAmount):'—')+'</td><td>'+esc(p.calcBasis)+' / '+esc(p.method)+'</td></tr>'; }).join('') + '</table></div>' : '<p class="mut">No profit recorded yet.</p>';
+    document.getElementById('allocHist').innerHTML = d.allocations.length ? '<div class="card"><table><tr><th>Date</th><th>Stakeholder</th><th>Allocated</th><th>Reinvested</th><th>Liquid</th><th>Undistributed</th></tr>'
+      + d.allocations.map(function(a){ return '<tr><td>'+esc(a.date)+'</td><td>'+esc(a.stakeholder)+'<br><span class="mut">'+esc(a.business)+'</span></td><td>'+tk(a.allocated)+'</td><td>'+tk(a.reinvest)+'</td><td>'+tk(a.liquid)+'</td><td>'+tk(a.undistributed)+'</td></tr>'; }).join('') + '</table></div>' : '<p class="mut">No profit allocations yet.</p>';
+    document.getElementById('auditList').innerHTML = d.audit.length ? '<div class="card"><table><tr><th>When</th><th>Who</th><th>Action</th><th>Details</th></tr>'
+      + d.audit.map(function(a){ return '<tr><td>'+esc(String(a.timestamp).slice(0,19).replace('T',' '))+'</td><td>'+esc(a.user)+'</td><td>'+esc(a.action)+'</td><td>'+esc(a.details)+'</td></tr>'; }).join('') + '</table></div>' : '<p class="mut">No audit entries yet.</p>';
+    show('adminBox', d.me.role === 'Admin');
+    if(d.me.role === 'Admin'){
+      document.getElementById('userList').innerHTML = d.users.map(function(u){
+        return '<div class="rowline"><span>'+esc(u.email)+'</span><b>'+esc(u.role)+' · '+esc(u.permissions)+' · '+esc(u.authType)+'</b></div>';
+      }).join('') || '<p class="mut">No users found.</p>';
+    }
+    updateConvAvail();
+    updateRepayInfo();
+    updateWithdrawMax();
+    updateDepBal();
+  }, function(m){ if(m.indexOf('Session expired')>=0){ doLogout(); } else { alert(m); } });
+}
+</script>
+
+<script>
+function toggleModality(){
+  var isFixed = document.getElementById('iMod').value === 'Fixed' && document.getElementById('iType').value === 'Invested';
+  document.getElementById('fixedFields').classList.toggle('hidden', !isFixed);
+}
+function toggleProfitMethod(){
+  var m = document.getElementById('pMethod').value;
+  document.getElementById('customPctBox').classList.toggle('hidden', m !== 'CustomPct');
+  document.getElementById('manualAllocBox').classList.toggle('hidden', m !== 'Manual');
+}
+function updateConvAvail(){
+  var name = document.getElementById('cStake').value;
+  var s = (DATA.stakeholders||[]).filter(function(x){ return x.name===name; })[0];
+  document.getElementById('convAvail').textContent = s ? ('Available savings for '+name+': '+tk(s.savingsAvailable)) : '';
+}
+function updateRepayInfo(){
+  var lotId = document.getElementById('rLot').value;
+  var f = (DATA.fixedTerms||[]).filter(function(x){ return x.lotId===lotId; })[0];
+  document.getElementById('repayInfo').textContent = f ? ('Outstanding — principal '+tk(f.held)+', agreed profit '+tk(f.fixedProfit)+', already received '+tk(f.profitReceived)+', still due '+tk(f.profitOutstanding)+'. Matures '+f.maturesOn+' ('+f.status+').') : '';
+}
+function updateWithdrawMax(){
+  var lotId = document.getElementById('wLot').value;
+  document.getElementById('wMax').textContent = lotId ? ('Still held in this lot: '+tk(lotHeld(lotId))) : '';
+}
+function withdrawAll(){
+  var lotId = document.getElementById('wLot').value;
+  document.getElementById('wAmt').value = Math.round(lotHeld(lotId));
+}
+function updateDepBal(){
+  var sid = document.getElementById('dwScheme').value;
+  var name = document.getElementById('dwStake').value;
+  var sc = (DATA.schemes||[]).filter(function(x){ return x.schemeId===sid; })[0];
+  var m = sc ? sc.members.filter(function(x){ return x.stakeholder===name; })[0] : null;
+  document.getElementById('dwBal').textContent = m ? (name+' has '+tk(m.balance)+' in "'+sc.pot+'"'+(m.shortage>0?' · outstanding shortage '+tk(m.shortage):'')) : '';
+}
+function profitFormData(){
+  var stakes = Array.prototype.slice.call(document.querySelectorAll('.profStake:checked')).map(function(c){ return c.value; });
+  var cp = {}, ma = {};
+  Array.prototype.slice.call(document.querySelectorAll('.customPct')).forEach(function(el){ if(el.value) cp[el.dataset.name] = Number(el.value); });
+  Array.prototype.slice.call(document.querySelectorAll('.manualAlloc')).forEach(function(el){ if(el.value) ma[el.dataset.name] = Number(el.value); });
+  return { date:document.getElementById('pDate').value, business:document.getElementById('pBiz').value, amount:document.getElementById('pAmt').value, txn:document.getElementById('pTxn').value, note:document.getElementById('pNote').value, forMonth:document.getElementById('pMonth').value, onAmount:document.getElementById('pOnAmt').value, calcBasis:document.getElementById('pBasis').value, method:document.getElementById('pMethod').value, allocateTo:document.getElementById('pAlloc').value, stakeholders:stakes, customPct:cp, manualAlloc:ma };
+}
+function previewProfitForm(){
+  var d = profitFormData();
+  run('previewProfit', [token, d], function(p){
+    PREVIEW = p;
+    var rows = p.rows.map(function(r){
+      return '<tr><td><b>'+esc(r.stakeholder)+'</b><br><span class="mut">eligible '+tk(r.eligible)+' · '+r.pct+'%</span></td>'
+        + '<td><b>'+tk(r.allocated)+'</b></td>'
+        + '<td class="dest"><label class="mut">Reinvest</label><input type="number" class="destRe" data-name="'+esc(r.stakeholder)+'" min="0" value="0">'
+        + '<label class="mut">Liquid</label><input type="number" class="destLi" data-name="'+esc(r.stakeholder)+'" min="0" value="'+Math.round(r.allocated)+'">'
+        + '<label class="mut">Undistributed</label><input type="number" class="destUn" data-name="'+esc(r.stakeholder)+'" min="0" value="0"></td></tr>';
+    }).join('');
+    document.getElementById('profitPreview').innerHTML = '<div class="card"><b>Allocation preview — '+esc(p.business)+' · '+tk(p.amount)+' · '+esc(fmtMonth(p.forMonth))+'</b>'
+      + '<p class="mut">Method '+esc(p.method)+' · basis '+esc(p.calcBasis)+' · eligible capital total '+tk(p.totalEligible)+(p.onAmount?' · profit calculated on '+tk(p.onAmount):'')+'. Fixed lots are excluded from the eligible total. Set each person\u2019s destination below — the three amounts must add up to their allocation.</p>'
+      + '<table><tr><th>Stakeholder</th><th>Allocated</th><th>Destination (per person)</th></tr>'+rows+'</table></div>';
+    show('confirmProfitBox', true);
+    msg('pPrevMsg', 'Preview ready — check the split, set destinations, then confirm.', true);
+  }, function(m){ msg('pPrevMsg', m, false); });
+}
+function confirmProfitForm(){
+  if(!PREVIEW){ msg('pMsg', 'Preview the allocation first.', false); return; }
+  var d = profitFormData();
+  var dests = {};
+  PREVIEW.rows.forEach(function(r){
+    var re = document.querySelector('.destRe[data-name="'+r.stakeholder+'"]');
+    var li = document.querySelector('.destLi[data-name="'+r.stakeholder+'"]');
+    var un = document.querySelector('.destUn[data-name="'+r.stakeholder+'"]');
+    dests[r.stakeholder] = { reinvest:Number(re?re.value:0), liquid:Number(li?li.value:0), undistributed:Number(un?un.value:0) };
+  });
+  d.destinations = dests;
+  run('confirmProfit', [token, d], function(r){
+    msg('pMsg', 'Profit recorded — receipt '+r.receiptId+'. Profit received, allocated, and reinvested amounts are now in the dashboard.', true);
+    document.getElementById('pAmt').value=''; document.getElementById('pTxn').value=''; document.getElementById('pNote').value=''; document.getElementById('pMonth').value=''; document.getElementById('pOnAmt').value='';
+    document.getElementById('profitPreview').innerHTML=''; show('confirmProfitBox', false); PREVIEW = null;
+    load();
+  }, function(m){ msg('pMsg', m, false); });
+}
+function saveInvestment(){
+  run('addInvestment', [token, {date:document.getElementById('iDate').value, business:document.getElementById('iBiz').value, stakeholder:document.getElementById('iStake').value, type:document.getElementById('iType').value, amount:document.getElementById('iAmt').value, txn:document.getElementById('iTxn').value, note:document.getElementById('iNote').value, modality:document.getElementById('iMod').value, calcMethod:document.getElementById('iCalc').value, termMonths:document.getElementById('iTerm').value, fixedProfit:document.getElementById('iFixedProfit').value, fixedRate:document.getElementById('iFixedRate').value}],
+    function(r){ msg('iMsg','Saved — new lot '+r.lotId+(r.maturesOn?' · matures '+r.maturesOn:'')+'.',true); document.getElementById('iAmt').value=''; document.getElementById('iTxn').value=''; document.getElementById('iNote').value=''; document.getElementById('iTerm').value=''; document.getElementById('iFixedProfit').value=''; document.getElementById('iFixedRate').value=''; load(); },
+    function(m){ msg('iMsg', m, false); });
+}
+function saveConvert(){
+  run('convertSavings', [token, {date:document.getElementById('cDate').value, stakeholder:document.getElementById('cStake').value, business:document.getElementById('cBiz').value, amount:document.getElementById('cAmt').value, txn:document.getElementById('cTxn').value, note:document.getElementById('cNote').value}],
+    function(){ msg('cvMsg','Converted — savings down, invested up.',true); document.getElementById('cAmt').value=''; document.getElementById('cTxn').value=''; document.getElementById('cNote').value=''; load(); },
+    function(m){ msg('cvMsg', m, false); });
+}
+function saveRepayment(){
+  run('recordFixedRepayment', [token, {date:document.getElementById('rDate').value, lotId:document.getElementById('rLot').value, principalReturned:document.getElementById('rPrincipal').value, principalDest:document.getElementById('rPrincipalDest').value, profitReceived:document.getElementById('rProfit').value, profitDest:document.getElementById('rProfitDest').value, txn:document.getElementById('rTxn').value, note:document.getElementById('rNote').value}],
+    function(r){ msg('rMsg','Repayment recorded.'+(r.closed?' Lot is now CLOSED.':' Outstanding principal '+tk(r.outstandingPrincipal)+', profit '+tk(r.outstandingProfit)+'.'),true); document.getElementById('rPrincipal').value=''; document.getElementById('rProfit').value=''; document.getElementById('rTxn').value=''; document.getElementById('rNote').value=''; load(); },
+    function(m){ msg('rMsg', m, false); });
+}
+function saveWithdrawal(){
+  var lotId = document.getElementById('wLot').value;
+  var lot = null;
+  (DATA.investments||[]).forEach(function(x){ if(x.lotId===lotId) lot = x; });
+  run('withdrawInvestment', [token, {date:document.getElementById('wDate').value, stakeholder:lot?lot.stakeholder:'', business:lot?lot.business:'', lotId:lotId, amount:document.getElementById('wAmt').value, txn:document.getElementById('wTxn').value, note:document.getElementById('wNote').value}],
+    function(){ msg('wMsg','Withdrawal recorded — invested reduced, principal returned to the stakeholder.',true); document.getElementById('wAmt').value=''; document.getElementById('wTxn').value=''; document.getElementById('wNote').value=''; load(); },
+    function(m){ msg('wMsg', m, false); });
+}
+function saveScheme(){
+  var members = [];
+  Array.prototype.slice.call(document.querySelectorAll('.dsPct')).forEach(function(el){
+    var name = el.dataset.name;
+    var fixed = document.querySelector('.dsFixed[data-name="'+name+'"]');
+    var pct = Number(el.value||0), fx = Number(fixed?fixed.value:0);
+    if(pct>0 || fx>0) members.push({stakeholder:name, pct:pct, fixedAmount:fx});
+  });
+  run('createDepositScheme', [token, {business:document.getElementById('dsBiz').value, pot:document.getElementById('dsPot').value, monthlyTarget:document.getElementById('dsTarget').value, startDate:document.getElementById('dsStart').value, settlementDay:document.getElementById('dsDay').value, note:document.getElementById('dsNote').value, members:members}],
+    function(r){ msg('dsMsg','Scheme created ('+r.schemeId+').',true); document.getElementById('dsTarget').value=''; document.getElementById('dsNote').value=''; load(); },
+    function(m){ msg('dsMsg', m, false); });
+}
+function saveReconcile(){
+  run('reconcileDepositMonth', [token, {date:document.getElementById('dmDate').value, schemeId:document.getElementById('dmScheme').value, month:document.getElementById('dmMonth').value, surplusDest:document.getElementById('dmSurplus').value}],
+    function(r){
+      var txt = (r.summary||[]).map(function(x){ return x.stakeholder+': target '+tk(x.target)+' — profit '+tk(x.fromProfit)+' + savings '+tk(x.fromSavings)+(x.shortage>0?' · SHORT '+tk(x.shortage):' · paid'); }).join('; ');
+      msg('dmMsg','Month reconciled. '+txt,true); document.getElementById('dmMonth').value=''; load();
+    },
+    function(m){ msg('dmMsg', m, false); });
+}
+function saveDepWithdrawal(){
+  run('withdrawDeposit', [token, {date:document.getElementById('dwDate').value, schemeId:document.getElementById('dwScheme').value, stakeholder:document.getElementById('dwStake').value, amount:document.getElementById('dwAmt').value, dest:document.getElementById('dwDest').value, txn:document.getElementById('dwTxn').value, note:document.getElementById('dwNote').value}],
+    function(){ msg('dwMsg','Deposit withdrawal recorded.',true); document.getElementById('dwAmt').value=''; document.getElementById('dwTxn').value=''; document.getElementById('dwNote').value=''; load(); },
+    function(m){ msg('dwMsg', m, false); });
+}
+function savePayment(){
+  run('addPayment', [token, {date:document.getElementById('payDate').value, direction:document.getElementById('payDir').value, party:document.getElementById('payParty').value, business:document.getElementById('payBiz').value, amount:document.getElementById('payAmt').value, txn:document.getElementById('payTxn').value, method:document.getElementById('payMethod').value, note:document.getElementById('payNote').value}],
+    function(){ msg('payMsg','Saved.',true); document.getElementById('payAmt').value=''; document.getElementById('payTxn').value=''; document.getElementById('payNote').value=''; load(); },
+    function(m){ msg('payMsg', m, false); });
+}
+function saveBusiness(){
+  run('addBusiness', [token, {name:document.getElementById('bName').value.trim(), owner:document.getElementById('bOwner').value.trim(), calcMethod:document.getElementById('bCalc').value}],
+    function(){ msg('bMsg','Business added.',true); document.getElementById('bName').value=''; document.getElementById('bOwner').value=''; load(); },
+    function(m){ msg('bMsg', m, false); });
+}
+function saveStakeholder(){
+  run('addStakeholder', [token, {name:document.getElementById('sName').value.trim(), relation:document.getElementById('sRel').value.trim()}],
+    function(){ msg('sMsg','Stakeholder added.',true); document.getElementById('sName').value=''; document.getElementById('sRel').value=''; load(); },
+    function(m){ msg('sMsg', m, false); });
+}
+function saveUser(){
+  var perms = Array.prototype.slice.call(document.querySelectorAll('.uPerm:checked')).map(function(c){ return c.value; }).join(',');
+  run('addUser', [token, document.getElementById('uEmail').value.trim(), document.getElementById('uPw').value, 'Secondary', perms, document.getElementById('uAuth').value],
+    function(){ msg('uMsg','Secondary user added.',true); document.getElementById('uEmail').value=''; document.getElementById('uPw').value=''; load(); },
+    function(m){ msg('uMsg', m, false); });
+}
+function savePw(){
+  run('changePassword', [token, document.getElementById('cOld').value, document.getElementById('cNew').value],
+    function(){ msg('cMsg','Password changed.',true); document.getElementById('cOld').value=''; document.getElementById('cNew').value=''; },
+    function(m){ msg('cMsg', m, false); });
+}
+document.getElementById('dwScheme').addEventListener('change', updateDepBal);
+document.getElementById('dwStake').addEventListener('change', updateDepBal);
+load();
+</script>
+</body>
+</html>
